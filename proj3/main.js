@@ -234,10 +234,25 @@ const lights = {
   ],
 
   earth: [
-  { type: 1, position: [4, 0, 4],
-    color: [1, 1, 1], intensity: 3},
-  { type: 1, position: [4, 4, -4],
-    color: [1, 2, 3], intensity: 3},
+  { type: 0,
+    color: [1, 1, 1],
+    direction: [0, -1, 0], 
+    intensity: .5,
+  },
+  { type: 1,
+    position: [-4, -4, -4],
+    color: [1, 2, 3], 
+    intensity: 3
+  },
+  { type: 2,
+    position: [4, 8, -4],
+    direction: [-4, -8, 4],   // from [4,8,-4` toward the origin
+    color: [1, 2, 3], 
+    intensity: 5,
+    inner: .01,
+    outer: 4,
+
+  },
   ],
 
   earth2: [
