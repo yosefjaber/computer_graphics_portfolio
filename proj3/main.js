@@ -1,0 +1,296 @@
+// main.js — STUDENT FILE. Loads a model and its texture, then draws it every frame.
+//
+// Read this file top to bottom: main() runs the startup steps in order,
+// loadModel() shows how we wait for files, and render() draws one frame.
+
+import { parseOBJ } from './obj-loader.js';
+import {
+  loadText, loadImage, showError, getWebGL2Context, resizeCanvasToDisplaySize,
+  createProgram, getUniforms, createAttributeBuffer, createIndexBuffer, createTexture,
+  OrbitCamera,
+} from './helpers.js';
+
+const { mat3, mat4 } = glMatrix;
+let globalName;
+
+// -----------------------------------------------------------------------------
+// Settings
+// -----------------------------------------------------------------------------
+
+// Each entry in the model dropdown (index.html) must have a matching key here.
+const MODELS = {
+  spot:   { obj: 'models/spot.obj',   texture: 'models/spot_texture.png' },
+  teapot: { obj: 'models/teapot.obj', texture: 'models/bricks.png' },
+  earth: { sphere: true, texture: 'models/8k_earth_daymap.jpg' },
+  earth2: { sphere: true, texture: 'models/8k_earth_daymap.jpg' }
+};
+
+// Must match the layout(location = N) numbers in shaders/basic.vert.
+const ATTRIB = { position: 0, normal: 1, texCoord: 2 };
+
+const BACKGROUND_COLOR = [0.15, 0.15, 0.17, 1.0];
+const FALLBACK_COLOR = [1.0, 0.0, 1.0]; // magenta = "no texture coordinates"
+const FIELD_OF_VIEW = (45 * Math.PI) / 180;
+
+// A float has about 7 significant digits. If time grew forever, animations in
+// the shader would get choppy after a few hours, so we wrap it around instead.
+const TIME_WRAP_SECONDS = 1000;
+
+// -----------------------------------------------------------------------------
+// State shared between the functions below
+// -----------------------------------------------------------------------------
+let gl;              // the WebGL2 context
+let program;         // the compiled shader program
+let uniforms;        // uniform locations, by name
+let camera;          // OrbitCamera from helpers.js
+let currentModel = null; // what render() draws: { vao, indexCount, texture, hasUVs, buffers }
+let latestLoadId = 0;    // see loadModel()
+
+// -----------------------------------------------------------------------------
+// Startup
+// -----------------------------------------------------------------------------
+
+// main() is async, so any error inside it becomes a rejected Promise.
+// .catch(showError) puts that error on the page instead of failing silently.
+main().catch(showError);
+
+async function main() {
+  const canvas = document.getElementById('canvas');
+  gl = getWebGL2Context(canvas);
+  gl.enable(gl.DEPTH_TEST);
+  // Back-face culling stays OFF: the teapot has open edges (around the lid and
+  // spout), and culling would make the inside of those openings disappear.
+
+  // Step 1: load both shader files *at the same time*, then wait for both.
+  // Promise.all resolves when every promise in the list has resolved.
+  const [vertexSource, fragmentSource] = await Promise.all([
+    loadText('shaders/basic.vert'),
+    loadText('shaders/basic.frag'),
+  ]);
+  program = createProgram(gl, vertexSource, fragmentSource);
+  uniforms = getUniforms(gl, program, [
+    'uModel', 'uView', 'uProjection', 'uNormalMatrix',
+    'uTexture', 'uHasTexture', 'uFallbackColor', 'uTime',
+    // TODO (lighting): add the names of your light and material uniforms here.
+  ]);
+
+  camera = new OrbitCamera(canvas);
+
+  // Step 2: load the first model. `await` pauses main() here until the OBJ
+  // file AND its texture image have both arrived, so render() never runs
+  // with a missing texture (the classic "black model" bug).
+  const modelSelect = document.getElementById('model-select');
+  await loadModel(modelSelect.value);
+
+  // Step 3: hook up the page controls.
+  modelSelect.addEventListener('change', () => {
+    loadModel(modelSelect.value).catch(showError);
+  });
+  document.getElementById('reset-view').addEventListener('click', () => camera.reset());
+
+  // TODO (UI controls): connect your light controls in index.html here.
+
+  // Step 4: everything is ready, so start drawing.
+  requestAnimationFrame(render);
+}
+
+// -----------------------------------------------------------------------------
+// Loading a model
+// -----------------------------------------------------------------------------
+
+async function loadModel(name) {
+  globalName = name
+  const files = MODELS[name];
+  if (!files) throw new Error(`No model named "${name}" in MODELS (main.js).`);
+
+  // If the user picks another model before this one finishes loading, the
+  // newer request should win. Each call takes a ticket number; when the files
+  // arrive we check that our ticket is still the latest.
+  const loadId = ++latestLoadId;
+  setStatus(`Loading ${name}…`);
+
+  // Start both downloads at once and wait for both to finish.
+  const [objText, image] = await Promise.all([
+    files.sphere ? null : loadText(files.obj),  // spheres have no file to load
+    loadImage(files.texture),
+  ]);
+  if (loadId !== latestLoadId) return; // a newer loadModel() call took over
+
+  const mesh = files.sphere ? createSphere() : parseOBJ(objText);
+  const newModel = uploadModel(mesh, image);
+
+  // Swap in the new model only now that it is complete. Until this line,
+  // render() keeps drawing the previous one.
+  if (currentModel) deleteModel(currentModel);
+  currentModel = newModel;
+  camera.reset();
+
+  const triangles = mesh.indices.length / 3;
+  const vertices = mesh.positions.length / 3;
+  setStatus(`${name}: ${triangles.toLocaleString()} triangles, ${vertices.toLocaleString()} vertices`);
+}
+
+/** Copy mesh data and the texture image into GPU memory. */
+function uploadModel(mesh, image) {
+  // A vertex array object (VAO) records which buffers feed which attributes,
+  // so drawing later only needs gl.bindVertexArray(vao).
+  const vao = gl.createVertexArray();
+  gl.bindVertexArray(vao);
+  const buffers = [
+    createAttributeBuffer(gl, ATTRIB.position, mesh.positions, 3),
+    createAttributeBuffer(gl, ATTRIB.normal, mesh.normals, 3),
+    createAttributeBuffer(gl, ATTRIB.texCoord, mesh.uvs, 2),
+    createIndexBuffer(gl, mesh.indices),
+  ];
+  gl.bindVertexArray(null);
+
+  return {
+    vao,
+    buffers,
+    indexCount: mesh.indices.length,
+    texture: createTexture(gl, image),
+    hasUVs: mesh.hasUVs,
+  };
+}
+
+/** Free the GPU memory of a model we no longer draw. */
+function deleteModel(model) {
+  gl.deleteVertexArray(model.vao);
+  model.buffers.forEach((buffer) => gl.deleteBuffer(buffer));
+  gl.deleteTexture(model.texture);
+}
+
+function setStatus(text) {
+  document.getElementById('status').textContent = text;
+}
+
+// -----------------------------------------------------------------------------
+// Drawing
+// -----------------------------------------------------------------------------
+
+// The browser calls render() once per screen refresh (usually 60 times a
+// second) and passes the time in milliseconds since the page loaded.
+function render(timeMs) {
+  resizeCanvasToDisplaySize(gl.canvas);
+  gl.viewport(0, 0, gl.canvas.width, gl.canvas.height);
+  gl.clearColor(...BACKGROUND_COLOR);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+  // --- Matrices ---
+  // The loader already centered the model and scaled it to fit in [-1, 1],
+  // so the model matrix starts as the identity.
+  const model = mat4.create();
+  const view = camera.getViewMatrix();
+  const aspect = gl.canvas.width / gl.canvas.height;
+  const projection = mat4.perspective(mat4.create(), FIELD_OF_VIEW, aspect, 0.05, 100);
+  // Normals need the inverse transpose of the model matrix so they stay
+  // perpendicular to the surface under non-uniform scaling.
+  const normalMatrix = mat3.normalFromMat4(mat3.create(), model);
+
+  gl.useProgram(program);
+
+  setLights(gl, program, lights[globalName]);
+  const u = (name) => gl.getUniformLocation(program, name);
+  gl.uniform3fv(u('uCameraPosition'), camera.getPosition());  // use your camera's variable
+  gl.uniform1f(u('uAmbient'), 0.15);
+  gl.uniform3f(u('uSpecularColor'), 0.5, 0.5, 0.5);
+  gl.uniform1f(u('uShininess'), 64);
+
+  gl.uniformMatrix4fv(uniforms.uModel, false, model);
+  gl.uniformMatrix4fv(uniforms.uView, false, view);
+  gl.uniformMatrix4fv(uniforms.uProjection, false, projection);
+  gl.uniformMatrix3fv(uniforms.uNormalMatrix, false, normalMatrix);
+  gl.uniform1f(uniforms.uTime, (timeMs / 1000) % TIME_WRAP_SECONDS);
+
+  // --- Texture ---
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, currentModel.texture);
+  gl.uniform1i(uniforms.uTexture, 0); // the sampler reads from texture unit 0
+  gl.uniform1i(uniforms.uHasTexture, currentModel.hasUVs ? 1 : 0);
+  gl.uniform3fv(uniforms.uFallbackColor, FALLBACK_COLOR);
+
+  // TODO (lighting): send light and material values to the shaders here,
+  // e.g. the camera position from camera.getPosition().
+
+  // TODO (artistic): update any values that change over time here.
+
+  // --- Draw ---
+  gl.bindVertexArray(currentModel.vao);
+  gl.drawElements(gl.TRIANGLES, currentModel.indexCount, gl.UNSIGNED_INT, 0);
+  gl.bindVertexArray(null);
+
+  requestAnimationFrame(render);
+}
+
+const lights = {
+  spot: [
+  { type: 1, position: [4, 0, 4],
+    color: [1, 1, 1], intensity: 3},
+  ],
+
+  teapot: [
+  { type: 1, position: [4, 0, 4],
+    color: [1, 1, 1], intensity: 3},
+  ],
+
+  earth: [
+  { type: 1, position: [4, 0, 4],
+    color: [1, 1, 1], intensity: 3},
+  { type: 1, position: [4, 4, -4],
+    color: [1, 2, 3], intensity: 3},
+  ],
+
+  earth2: [
+  { type: 1, position: [4, 0, 4],
+    color: [1, 1, 1], intensity: 3},
+  ]}
+
+function setLights(gl, program, lights) {
+  const loc = (name) => gl.getUniformLocation(program, name);
+  const cosDeg = (deg) => Math.cos(deg * Math.PI / 180);
+
+  gl.uniform1i(loc('uLightCount'), lights.length);
+  lights.forEach((light, i) => {
+    const p = `uLights[${i}].`;
+    gl.uniform1i(loc(p + 'type'), light.type);
+    gl.uniform3fv(loc(p + 'position'), light.position ?? [0, 0, 0]);
+    gl.uniform3fv(loc(p + 'direction'), light.direction ?? [0, -1, 0]);
+    gl.uniform3fv(loc(p + 'color'), light.color);
+    gl.uniform1f(loc(p + 'intensity'), light.intensity);
+    gl.uniform1f(loc(p + 'innerCos'), cosDeg(light.inner ?? 15));
+    gl.uniform1f(loc(p + 'outerCos'), cosDeg(light.outer ?? 25));
+  });
+}
+
+function createSphere(segments = 64, rings = 32) {
+  const positions = [], uvs = [], indices = [];
+
+  for (let r = 0; r <= rings; r++) {
+    const v = r / rings;
+    const phi = v * Math.PI;              // south pole to north pole
+    for (let s = 0; s <= segments; s++) {
+      const u = s / segments;
+      const theta = u * 2 * Math.PI;      // around the equator
+      positions.push(Math.sin(phi) * Math.sin(theta),
+                     -Math.cos(phi),
+                     Math.sin(phi) * Math.cos(theta));
+      uvs.push(u, 1 - v);
+    }
+  }
+
+  for (let r = 0; r < rings; r++) {
+    for (let s = 0; s < segments; s++) {
+      const a = r * (segments + 1) + s;
+      const c = a + segments + 1;
+      indices.push(a, a + 1, c,   a + 1, c + 1, c);
+    }
+  }
+
+  return {
+    positions: new Float32Array(positions),
+    normals: new Float32Array(positions),  // same as positions on a unit sphere
+    uvs: new Float32Array(uvs),
+    indices: new Uint32Array(indices),
+    hasUVs: true,
+  };
+}

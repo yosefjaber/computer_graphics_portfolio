@@ -99,7 +99,7 @@ addWall(range(W).map(c => (H - 1) * W + c),    true);  // back  (r = H-1)
 addWall(range(H).map(r => r * W),              true);  // left  (c = 0)
 addWall(range(H).map(r => r * W + (W - 1)),    false); // right (c = W-1)
 
-addGroup(master_attribute_array, master_index_array, [-450, -199, -600, .4,.4,.4, 0,0,0], "terrain");
+addGroup(master_attribute_array, master_index_array, [-1049, -199, -1199, .4,.4,.4, 0,0,0], "terrain");
 
 
 // Make Soliders

@@ -1,4 +1,4 @@
-const img = await loadPixels("output.png");
+const img = await loadPixels("output1.png");
 console.log(img.width, img.height);
 
 const red = img.data[(10 * img.width + 5) * 4];   // red value of pixel (5, 10)
