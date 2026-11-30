@@ -13,6 +13,22 @@ import {
 const { mat3, mat4 } = glMatrix;
 let globalName;
 
+const settings = {};
+
+document.querySelectorAll("input, select").forEach(control => {
+  function update() {
+    settings[control.id] =
+      control.type === "range" ? Number(control.value) : control.value;
+
+    // show the number next to each slider
+    const output = control.parentElement.querySelector("output");
+    if (output) output.value = control.value;
+  }
+
+  control.addEventListener("input", update); // runs while dragging
+  update(); // set starting values
+});
+
 // -----------------------------------------------------------------------------
 // Settings
 // -----------------------------------------------------------------------------
@@ -53,6 +69,9 @@ let latestLoadId = 0;    // see loadModel()
 // main() is async, so any error inside it becomes a rejected Promise.
 // .catch(showError) puts that error on the page instead of failing silently.
 main().catch(showError);
+
+const inputDiv = document.getElementById("inputs");
+inputDiv.hidden = true;
 
 async function main() {
   const canvas = document.getElementById('canvas');
@@ -100,6 +119,12 @@ async function main() {
 
 async function loadModel(name) {
   globalName = name
+  if (globalName == "earth2") {
+    inputDiv.hidden = false;
+  } else {
+    inputDiv.hidden = true;
+  }
+
   const files = MODELS[name];
   if (!files) throw new Error(`No model named "${name}" in MODELS (main.js).`);
 
@@ -189,6 +214,8 @@ function render(timeMs) {
 
   gl.useProgram(program);
 
+  if (lights[globalName]) lights.earth2[0].direction = [settings.lightX, settings.lightY, settings.lightZ];
+  
   setLights(gl, program, lights[globalName]);
   const u = (name) => gl.getUniformLocation(program, name);
   gl.uniform3fv(u('uCameraPosition'), camera.getPosition());  // use your camera's variable
@@ -236,7 +263,7 @@ const lights = {
   earth: [
   { type: 0,
     color: [1, 1, 1],
-    direction: [0, -1, 0], 
+    direction: [settings.lightX, settings.lightY, settings.lightZ], 
     intensity: .5,
   },
   { type: 1,
@@ -246,18 +273,33 @@ const lights = {
   },
   { type: 2,
     position: [4, 8, -4],
-    direction: [-4, -8, 4],   // from [4,8,-4` toward the origin
+    direction: [-4, -8, 4],   // from [4,8,-4] toward the origin
     color: [1, 2, 3], 
     intensity: 5,
     inner: .01,
     outer: 4,
-
   },
   ],
 
   earth2: [
-  { type: 1, position: [4, 0, 4],
-    color: [1, 1, 1], intensity: 3},
+  { type: 0,
+    color: [1, 1, 1],
+    direction: [settings.lightX, settings.lightY, settings.lightZ], 
+    intensity: .5,
+  },
+  { type: 1,
+    position: [-4, -4, -4],
+    color: [1, 2, 3], 
+    intensity: 3
+  },
+  { type: 2,
+    position: [4, 8, -4],
+    direction: [-4, -8, 4],   // from [4,8,-4] toward the origin
+    color: [1, 2, 3], 
+    intensity: 5,
+    inner: .01,
+    outer: 4,
+  },
   ]}
 
 function setLights(gl, program, lights) {
