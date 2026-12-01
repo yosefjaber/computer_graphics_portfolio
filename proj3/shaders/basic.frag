@@ -11,6 +11,9 @@ uniform vec3 uFallbackColor;
 uniform float uTime;
 uniform vec3 uCameraPosition;
 
+uniform sampler2D uTextureNight;
+uniform bool uUseNight;
+
 #define MAX_LIGHTS 4
 #define DIRECTIONAL 0
 #define POINT 1
@@ -34,7 +37,7 @@ uniform float uShininess;
 
 out vec4 fragColor;
 
-vec3 shadeLight(Light light, vec3 N, vec3 V, vec3 baseColor) {
+vec3 shadeLight(Light light, vec3 N, vec3 V) {
   vec3 L;
   float strength = light.intensity;
 
@@ -44,7 +47,7 @@ vec3 shadeLight(Light light, vec3 N, vec3 V, vec3 baseColor) {
     vec3 toLight = light.position - vWorldPosition;
     float d = length(toLight);
     L = normalize(toLight);
-    strength /= 1.0 + 0.1 * d + 0.05 * d * d;  // distance falloff
+    strength /= 1.0 + 0.1 * d + 0.15 * d * d;  // distance falloff
 
     if (light.type == SPOT) {
       float angleCos = dot(-L, normalize(light.direction));
@@ -60,7 +63,7 @@ vec3 shadeLight(Light light, vec3 N, vec3 V, vec3 baseColor) {
     specular = pow(max(dot(N, H), 0.0), uShininess);
   }
 
-  return (baseColor * diffuse + uSpecularColor * specular) * light.color * strength;
+  return (diffuse + uSpecularColor * specular) * light.color * strength;
 }
 
 void main() {
@@ -68,16 +71,18 @@ void main() {
   vec3 N = normalize(vWorldNormal);
   vec3 V = normalize(uCameraPosition - vWorldPosition);
 
-  vec3 color = uAmbient * baseColor;
+  vec3 brightness = vec3(0.0);
   for (int i = 0; i < uLightCount && i < MAX_LIGHTS; i++) {
-    Light light = uLights[i];
+    brightness += shadeLight(uLights[i], N, V);   // light only
+  }
 
-    // if (light.type == POINT) {
-    //   light.position.x = 8.0 * cos(uTime);  // = instead of +=
-    //   light.position.z = 8.0 * sin(uTime);  // sin instead of cos
-    // }
+  vec3 dayColor = baseColor * (uAmbient + brightness);
+  float amount = max(max(brightness.r, brightness.g), brightness.b);
 
-    color += shadeLight(light, N, V, baseColor);
+  vec3 color = dayColor;
+  if (uUseNight) {
+    vec3 night = texture(uTextureNight, vTexCoord).rgb;
+    color = mix(night, dayColor, smoothstep(0.0, 0.3, amount));
   }
 
   fragColor = vec4(color, 1.0);

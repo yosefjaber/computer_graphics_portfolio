@@ -35,30 +35,91 @@
     </label>
     <div id="inputs">
       <p> Welcome to the inputs div</p>
+
       <fieldset>
         <legend>Directional Lighting</legend>
 
         <label>Light X
-          <input type="range" id="lightX" min="-10" max="10" step="0.1" value="2">
+          <input type="range" id="dirX" min="-50" max="50" step="0.1" value="2">
           <output></output>
         </label>
 
         <label>Light Y
-          <input type="range" id="lightY" min="-10" max="10" step="0.1" value="2">
+          <input type="range" id="dirY" min="-50" max="50" step="0.1" value="2">
           <output></output>
         </label>
 
         <label>Light Z
-          <input type="range" id="lightZ" min="-10" max="10" step="0.1" value="2">
+          <input type="range" id="dirZ" min="-50" max="50" step="0.1" value="2">
           <output></output>
         </label>
 
         <label>Intensity
-          <input type="range" id="intensity" min="0" max="3" step="0.1" value="1">
+          <input type="range" id="dirIntensity" min="0" max="10" step="0.1" value="1">
           <output></output>
         </label>
-        <label>Color <input type="color" id="lightColor" value="#ffffff"></label>
+        <label>Color <input type="color" id="dirColor" value="#ffffff"></label>
       </fieldset>
+
+      <fieldset>
+        <legend>Point Lighting</legend>
+
+        <label>Light X
+          <input type="range" id="pointX" min="-50" max="50" step="0.1" value="2">
+          <output></output>
+        </label>
+
+        <label>Light Y
+          <input type="range" id="pointY" min="-50" max="50" step="0.1" value="2">
+          <output></output>
+        </label>
+
+        <label>Light Z
+          <input type="range" id="pointZ" min="-50" max="50" step="0.1" value="2">
+          <output></output>
+        </label>
+
+        <label>Intensity
+          <input type="range" id="pointIntensity" min="0" max="10" step="0.1" value="1">
+          <output></output>
+        </label>
+        <label>Color <input type="color" id="pointColor" value="#ffffff"></label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Spot Lighting</legend>
+
+        <label>Light X Ang
+          <input type="range" id="spotXAng" min="1.4" max="3.0" step="0.01" value="2">
+          <output></output>
+        </label>
+
+        <label>Light Y Ang
+          <input type="range" id="spotYAng" min="1.4" max="3.0" step="0.01" value="2">
+          <output></output>
+        </label>
+
+        <label>Light Z Ang
+          <input type="range" id="spotZAng" min="1.4" max="3.0" step="0.01" value="2">
+          <output></output>
+        </label>
+
+        <label>Intensity
+          <input type="range" id="spotIntensity" min="0" max="10" step="0.1" value="1">
+          <output></output>
+        </label>
+        <label>Color <input type="color" id="spotColor" value="#ffffff"></label>
+
+        <label>Inner Angle
+          <input type="range" id="inner" min="0" max="5" step="0.1" value="3">
+          <output></output>
+        </label>
+
+        <label>Outer Angle
+          <input type="range" id="outer" min="6" max="20" step="0.1" value="12">
+          <output></output>
+        </label>
+
     </div>
     <button id="reset-view" type="button">Reset view</button>
     <div id="status"></div>

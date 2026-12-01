@@ -275,3 +275,7 @@ export class OrbitCamera {
     vec3.scaleAndAdd(this.target, this.target, up, dy * unitsPerPixel);
   }
 }
+
+export function hexToRgb(hex) {
+  return [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
+}

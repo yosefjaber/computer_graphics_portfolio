@@ -7,7 +7,7 @@ import { parseOBJ } from './obj-loader.js';
 import {
   loadText, loadImage, showError, getWebGL2Context, resizeCanvasToDisplaySize,
   createProgram, getUniforms, createAttributeBuffer, createIndexBuffer, createTexture,
-  OrbitCamera,
+  OrbitCamera, hexToRgb
 } from './helpers.js';
 
 const { mat3, mat4 } = glMatrix;
@@ -28,6 +28,8 @@ document.querySelectorAll("input, select").forEach(control => {
   control.addEventListener("input", update); // runs while dragging
   update(); // set starting values
 });
+
+console.log(settings)
 
 // -----------------------------------------------------------------------------
 // Settings
@@ -61,6 +63,7 @@ let uniforms;        // uniform locations, by name
 let camera;          // OrbitCamera from helpers.js
 let currentModel = null; // what render() draws: { vao, indexCount, texture, hasUVs, buffers }
 let latestLoadId = 0;    // see loadModel()
+let nightTexture;
 
 // -----------------------------------------------------------------------------
 // Startup
@@ -89,7 +92,7 @@ async function main() {
   program = createProgram(gl, vertexSource, fragmentSource);
   uniforms = getUniforms(gl, program, [
     'uModel', 'uView', 'uProjection', 'uNormalMatrix',
-    'uTexture', 'uHasTexture', 'uFallbackColor', 'uTime',
+    'uTexture', 'uHasTexture', 'uFallbackColor', 'uTime', 'uUseNight', 'uTextureNight',
     // TODO (lighting): add the names of your light and material uniforms here.
   ]);
 
@@ -110,6 +113,7 @@ async function main() {
   // TODO (UI controls): connect your light controls in index.html here.
 
   // Step 4: everything is ready, so start drawing.
+  nightTexture = createTexture(gl, await loadImage("models/8k_earth_nightmap.jpg"));
   requestAnimationFrame(render);
 }
 
@@ -214,14 +218,31 @@ function render(timeMs) {
 
   gl.useProgram(program);
 
-  if (lights[globalName]) lights.earth2[0].direction = [settings.lightX, settings.lightY, settings.lightZ];
+  if (lights[globalName]) {
+    // Directional Light
+    lights.earth2[0].direction = [settings.dirX, settings.dirY, settings.dirZ];
+    lights.earth2[0].intensity = settings.dirIntensity;
+    lights.earth2[0].color = hexToRgb(settings.dirColor);
+
+    // Point Light
+    lights.earth2[1].position = [settings.pointX, settings.pointY, settings.pointZ];
+    lights.earth2[1].intensity = settings.pointIntensity;
+    lights.earth2[1].color = hexToRgb(settings.pointColor);
+
+    // Spot Light
+    lights.earth2[2].direction = [-settings.spotXAng, -settings.spotYAng, -settings.spotZAng]; // aim at the sphere
+    lights.earth2[2].intensity = settings.spotIntensity;
+    lights.earth2[2].color = hexToRgb(settings.spotColor);
+    lights.earth2[2].inner = settings.inner;
+    lights.earth2[2].outer = settings.outer;
+  }
   
   setLights(gl, program, lights[globalName]);
   const u = (name) => gl.getUniformLocation(program, name);
   gl.uniform3fv(u('uCameraPosition'), camera.getPosition());  // use your camera's variable
-  gl.uniform1f(u('uAmbient'), 0.15);
+  gl.uniform1f(u('uAmbient'), 0.05);
   gl.uniform3f(u('uSpecularColor'), 0.5, 0.5, 0.5);
-  gl.uniform1f(u('uShininess'), 64);
+  gl.uniform1f(u('uShininess'), 32);
 
   gl.uniformMatrix4fv(uniforms.uModel, false, model);
   gl.uniformMatrix4fv(uniforms.uView, false, view);
@@ -233,6 +254,12 @@ function render(timeMs) {
   gl.activeTexture(gl.TEXTURE0);
   gl.bindTexture(gl.TEXTURE_2D, currentModel.texture);
   gl.uniform1i(uniforms.uTexture, 0); // the sampler reads from texture unit 0
+
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D, nightTexture);
+  gl.uniform1i(uniforms.uTextureNight, 1);
+  gl.uniform1i(uniforms.uUseNight, globalName.startsWith('earth') ? 1 : 0);
+
   gl.uniform1i(uniforms.uHasTexture, currentModel.hasUVs ? 1 : 0);
   gl.uniform3fv(uniforms.uFallbackColor, FALLBACK_COLOR);
 
@@ -251,56 +278,29 @@ function render(timeMs) {
 
 const lights = {
   spot: [
-  { type: 1, position: [4, 0, 4],
-    color: [1, 1, 1], intensity: 3},
+    { type: 1, position: [4, 0, 4], color: [1, 1, 1], intensity: 3 },
   ],
 
   teapot: [
-  { type: 1, position: [4, 0, 4],
-    color: [1, 1, 1], intensity: 3},
+    { type: 1, position: [4, 0, 4], color: [1, 1, 1], intensity: 3 },
   ],
 
+  // Level 1: fixed values
   earth: [
-  { type: 0,
-    color: [1, 1, 1],
-    direction: [settings.lightX, settings.lightY, settings.lightZ], 
-    intensity: .5,
-  },
-  { type: 1,
-    position: [-4, -4, -4],
-    color: [1, 2, 3], 
-    intensity: 3
-  },
-  { type: 2,
-    position: [4, 8, -4],
-    direction: [-4, -8, 4],   // from [4,8,-4] toward the origin
-    color: [1, 2, 3], 
-    intensity: 5,
-    inner: .01,
-    outer: 4,
-  },
+    // { type: 0, direction: [-1, -4, -1], color: [1, 1, 1], intensity: 0.5 },
+    // { type: 1, position: [-4, -4, -4], color: [1, 2, 3], intensity: 3 },
+    { type: 2, position: [4, 8, -4], direction: [-4, -8, 4],
+      color: [1, 2, 3], intensity: 5, inner: 0.01, outer: 4 },
   ],
 
+  // Level 2: starting values, replaced by value sliders in render()
   earth2: [
-  { type: 0,
-    color: [1, 1, 1],
-    direction: [settings.lightX, settings.lightY, settings.lightZ], 
-    intensity: .5,
-  },
-  { type: 1,
-    position: [-4, -4, -4],
-    color: [1, 2, 3], 
-    intensity: 3
-  },
-  { type: 2,
-    position: [4, 8, -4],
-    direction: [-4, -8, 4],   // from [4,8,-4] toward the origin
-    color: [1, 2, 3], 
-    intensity: 5,
-    inner: .01,
-    outer: 4,
-  },
-  ]}
+    { type: 0, direction: [-1, -1, -1], color: [1, 1, 1], intensity: 1 },
+    { type: 1, position: [2, 2, 2], color: [1, 1, 1], intensity: 1 },
+    { type: 2, position: [2, 2, 2], direction: [-2, -2, -2],
+      color: [1, 1, 1], intensity: 1, inner: 15, outer: 250 },
+  ],
+};
 
 function setLights(gl, program, lights) {
   const loc = (name) => gl.getUniformLocation(program, name);
