@@ -67,6 +67,7 @@ let currentModel = null; // what render() draws: { vao, indexCount, texture, has
 let latestLoadId = 0;    // see loadModel()
 let nightTexture;
 let basicProgram, basicUniforms, uniforms3;
+let skyModel;
 
 // -----------------------------------------------------------------------------
 // Startup
@@ -96,6 +97,7 @@ async function main() {
 
   basicProgram = createProgram(gl, vertexSource, fragmentSource);
   program3 = createProgram(gl, vertexSource, fragmentSourceLevel3);
+  skyModel = uploadModel(createSphere(), await loadImage("models/8k_stars.jpg"));
 
   const names = [
     'uModel', 'uView', 'uProjection', 'uNormalMatrix',
@@ -243,17 +245,35 @@ function render(timeMs) {
     lights.earth2[1].color = hexToRgb(settings.pointColor);
 
     // Spot Light
-    lights.earth2[2].direction = [-settings.spotXAng, -settings.spotYAng, -settings.spotZAng]; // aim at the sphere
-    lights.earth2[2].intensity = settings.spotIntensity;
-    lights.earth2[2].color = hexToRgb(settings.spotColor);
-    lights.earth2[2].inner = settings.inner;
-    lights.earth2[2].outer = settings.outer;
+    lights.earth3[2].direction = [-settings.spotXAng, -settings.spotYAng, -settings.spotZAng]; // aim at the sphere
+    lights.earth3[2].intensity = settings.spotIntensity;
+    lights.earth3[2].color = hexToRgb(settings.spotColor);
+    lights.earth3[2].inner = settings.inner;
+    lights.earth3[2].outer = settings.outer;
+
+    // Directional Light
+    lights.earth3[0].direction = [settings.dirX, settings.dirY, settings.dirZ];
+    lights.earth3[0].intensity = settings.dirIntensity;
+    lights.earth3[0].color = hexToRgb(settings.dirColor);
+
+    // Point Light
+    lights.earth3[1].position = [settings.pointX, settings.pointY, settings.pointZ];
+    lights.earth3[1].intensity = settings.pointIntensity;
+    lights.earth3[1].color = hexToRgb(settings.pointColor);
+
+    // Spot Light
+    lights.earth3[2].direction = [-settings.spotXAng, -settings.spotYAng, -settings.spotZAng]; // aim at the sphere
+    lights.earth3[2].intensity = settings.spotIntensity;
+    lights.earth3[2].color = hexToRgb(settings.spotColor);
+    lights.earth3[2].inner = settings.inner;
+    lights.earth3[2].outer = settings.outer;
   }
   
   setLights(gl, program, lights[globalName]);
+  drawSky(view, projection);
   const u = (name) => gl.getUniformLocation(program, name);
   gl.uniform3fv(u('uCameraPosition'), camera.getPosition());  // use your camera's variable
-  gl.uniform1f(u('uAmbient'), 0.05);
+  gl.uniform1f(u('uAmbient'), 0.15);
   gl.uniform3f(u('uSpecularColor'), 0.5, 0.5, 0.5);
   gl.uniform1f(u('uShininess'), 32);
 
@@ -370,4 +390,28 @@ function createSphere(segments = 64, rings = 32) {
     indices: new Uint32Array(indices),
     hasUVs: true,
   };
+}
+
+function drawSky(view, projection) {
+  const u = (name) => gl.getUniformLocation(program, name);
+  const m = mat4.fromScaling(mat4.create(), [-50, 50, 50]); // negative x un-mirrors the image from inside
+
+  gl.uniformMatrix4fv(uniforms.uModel, false, m);
+  gl.uniformMatrix4fv(uniforms.uView, false, view);
+  gl.uniformMatrix4fv(uniforms.uProjection, false, projection);
+
+  setLights(gl, program, []);                 // no lights
+  gl.uniform1f(u('uAmbient'), 1.0);           // full-brightness texture
+  gl.uniform3f(u('uSpecularColor'), 0, 0, 0); // no highlights
+  gl.uniform1i(uniforms.uHasTexture, 1);
+
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, skyModel.texture);
+  gl.uniform1i(uniforms.uTexture, 0);
+
+  gl.depthMask(false);                        // don't write depth, so the model draws over it
+  gl.bindVertexArray(skyModel.vao);
+  gl.drawElements(gl.TRIANGLES, skyModel.indexCount, gl.UNSIGNED_INT, 0);
+  gl.bindVertexArray(null);
+  gl.depthMask(true);
 }
