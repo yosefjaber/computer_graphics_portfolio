@@ -40,7 +40,8 @@ const MODELS = {
   spot:   { obj: 'models/spot.obj',   texture: 'models/spot_texture.png' },
   teapot: { obj: 'models/teapot.obj', texture: 'models/bricks.png' },
   earth: { sphere: true, texture: 'models/8k_earth_daymap.jpg' },
-  earth2: { sphere: true, texture: 'models/8k_earth_daymap.jpg' }
+  earth2: { sphere: true, texture: 'models/8k_earth_daymap.jpg' },
+  earth3: { sphere: true, texture: 'models/8k_earth_daymap.jpg' }
 };
 
 // Must match the layout(location = N) numbers in shaders/basic.vert.
@@ -59,11 +60,13 @@ const TIME_WRAP_SECONDS = 1000;
 // -----------------------------------------------------------------------------
 let gl;              // the WebGL2 context
 let program;         // the compiled shader program
+let program3;         // the compiled shader program for level 3
 let uniforms;        // uniform locations, by name
 let camera;          // OrbitCamera from helpers.js
 let currentModel = null; // what render() draws: { vao, indexCount, texture, hasUVs, buffers }
 let latestLoadId = 0;    // see loadModel()
 let nightTexture;
+let basicProgram, basicUniforms, uniforms3;
 
 // -----------------------------------------------------------------------------
 // Startup
@@ -85,16 +88,22 @@ async function main() {
 
   // Step 1: load both shader files *at the same time*, then wait for both.
   // Promise.all resolves when every promise in the list has resolved.
-  const [vertexSource, fragmentSource] = await Promise.all([
+  const [vertexSource, fragmentSource, fragmentSourceLevel3] = await Promise.all([
     loadText('shaders/basic.vert'),
     loadText('shaders/basic.frag'),
+    loadText('shaders/basic3.frag')
   ]);
-  program = createProgram(gl, vertexSource, fragmentSource);
-  uniforms = getUniforms(gl, program, [
+
+  basicProgram = createProgram(gl, vertexSource, fragmentSource);
+  program3 = createProgram(gl, vertexSource, fragmentSourceLevel3);
+
+  const names = [
     'uModel', 'uView', 'uProjection', 'uNormalMatrix',
     'uTexture', 'uHasTexture', 'uFallbackColor', 'uTime', 'uUseNight', 'uTextureNight',
-    // TODO (lighting): add the names of your light and material uniforms here.
-  ]);
+  ];
+
+  basicUniforms = getUniforms(gl, basicProgram, names);
+  uniforms3 = getUniforms(gl, program3, names);
 
   camera = new OrbitCamera(canvas);
 
@@ -114,6 +123,7 @@ async function main() {
 
   // Step 4: everything is ready, so start drawing.
   nightTexture = createTexture(gl, await loadImage("models/8k_earth_nightmap.jpg"));
+
   requestAnimationFrame(render);
 }
 
@@ -123,7 +133,7 @@ async function main() {
 
 async function loadModel(name) {
   globalName = name
-  if (globalName == "earth2") {
+  if (globalName == "earth2" || globalName == "earth3") {
     inputDiv.hidden = false;
   } else {
     inputDiv.hidden = true;
@@ -216,6 +226,9 @@ function render(timeMs) {
   // perpendicular to the surface under non-uniform scaling.
   const normalMatrix = mat3.normalFromMat4(mat3.create(), model);
 
+  const isLevel3 = globalName === 'earth3';
+  program = isLevel3 ? program3 : basicProgram;
+  uniforms = isLevel3 ? uniforms3 : basicUniforms;
   gl.useProgram(program);
 
   if (lights[globalName]) {
@@ -295,6 +308,13 @@ const lights = {
 
   // Level 2: starting values, replaced by value sliders in render()
   earth2: [
+    { type: 0, direction: [-1, -1, -1], color: [1, 1, 1], intensity: 1 },
+    { type: 1, position: [2, 2, 2], color: [1, 1, 1], intensity: 1 },
+    { type: 2, position: [2, 2, 2], direction: [-2, -2, -2],
+      color: [1, 1, 1], intensity: 1, inner: 15, outer: 250 },
+  ],
+
+  earth3: [
     { type: 0, direction: [-1, -1, -1], color: [1, 1, 1], intensity: 1 },
     { type: 1, position: [2, 2, 2], color: [1, 1, 1], intensity: 1 },
     { type: 2, position: [2, 2, 2], direction: [-2, -2, -2],
