@@ -89,6 +89,7 @@ let latestLoadId = 0;    // see loadModel()
 let nightTexture;
 let basicProgram, basicUniforms, uniforms3;
 let skyModel;
+let cloudTexture;
 
 // -----------------------------------------------------------------------------
 // Startup
@@ -122,7 +123,7 @@ async function main() {
 
   const names = [
     'uModel', 'uView', 'uProjection', 'uNormalMatrix',
-    'uTexture', 'uHasTexture', 'uFallbackColor', 'uTime', 'uUseNight', 'uTextureNight',
+    'uTexture', 'uHasTexture', 'uFallbackColor', 'uTime', 'uUseNight', 'uTextureNight', 'uTextureClouds'
   ];
 
   basicUniforms = getUniforms(gl, basicProgram, names);
@@ -146,6 +147,7 @@ async function main() {
 
   // Step 4: everything is ready, so start drawing.
   nightTexture = createTexture(gl, await loadImage("models/8k_earth_nightmap.jpg"));
+  cloudTexture = createTexture(gl, await loadImage("models/8k_earth_clouds.jpg"));
 
   requestAnimationFrame(render);
 }
@@ -156,7 +158,7 @@ async function main() {
 
 async function loadModel(name) {
   globalName = name
-  if (globalName == "earth2" || globalName == "earth3" || globalName == "earth4") {
+  if (globalName == "earth2" || globalName == "earth3") {
     inputDiv.hidden = false;
   } else {
     inputDiv.hidden = true;
@@ -359,6 +361,10 @@ function render(timeMs) {
   gl.bindTexture(gl.TEXTURE_2D, nightTexture);
   gl.uniform1i(uniforms.uTextureNight, 1);
   gl.uniform1i(uniforms.uUseNight, globalName.startsWith('earth') ? 1 : 0);
+
+  gl.activeTexture(gl.TEXTURE2);
+  gl.bindTexture(gl.TEXTURE_2D, cloudTexture);
+  gl.uniform1i(uniforms.uTextureClouds, 2);
 
   gl.uniform1i(uniforms.uHasTexture, currentModel.hasUVs ? 1 : 0);
   gl.uniform3fv(uniforms.uFallbackColor, FALLBACK_COLOR);

@@ -34,6 +34,7 @@ uniform int uLightCount;
 uniform float uAmbient;
 uniform vec3 uSpecularColor;
 uniform float uShininess;
+uniform sampler2D uTextureClouds;
 
 out vec4 fragColor;
 
@@ -76,7 +77,14 @@ void main() {
     brightness += shadeLight(uLights[i], N, V);   // light only
   }
 
-  vec3 dayColor = baseColor * (uAmbient + brightness);
+  float cloud = 0.0;
+  vec3 dayBase = baseColor;
+  if (uUseNight) {
+    cloud = texture(uTextureClouds, vTexCoord).r;   // white = cloud, black = clear
+    dayBase = mix(baseColor, vec3(1.0), cloud);     // paint clouds over the ground
+  }
+  vec3 dayColor = dayBase * (uAmbient + brightness);
+  
   float amount = max(max(brightness.r, brightness.g), brightness.b);
 
   vec3 color = dayColor;
