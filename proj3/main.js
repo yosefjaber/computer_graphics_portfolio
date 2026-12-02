@@ -29,6 +29,26 @@ document.querySelectorAll("input, select").forEach(control => {
   update(); // set starting values
 });
 
+document.addEventListener("keydown", (event) => {
+  if (globalName === "earth4" && event.key.toLowerCase() === "e") randomPulse();
+});
+
+
+function randomPulse() {
+      lights.earth4.forEach((light, i) => {
+        if(0.25 > Math.random()) {
+          light.intensity = 4*Math.random() + 1;
+          console.log(light.intensity);
+          light.color = [
+            Math.random(),
+            Math.random(),
+            Math.random()
+          ]
+        }
+      });
+}
+
+
 console.log(settings)
 
 // -----------------------------------------------------------------------------
@@ -294,17 +314,26 @@ function render(timeMs) {
     // lights.earth4[2].inner = settings.inner;
     // lights.earth4[2].outer = settings.outer;
     if (globalName === 'earth4') {
+      // const t = timeMs / 1000;
+      // lights.earth4.forEach((light, i) => {
+      //   // sin goes -1..1; max(0, ...) clips negatives so the light is fully off half the time
+      //   light.intensity = 0.5 * Math.max(0, Math.sin(t * 8 + i) + 0.5);
+      //   const p = t * 0.5 + i * 0.8;   // slow speed + an offset per light
+      //   light.color = [
+      //     0.5 + 0.5 * Math.sin(p),
+      //     0.5 + 0.5 * Math.sin(p + 2.094),   // 120 degrees later
+      //     0.5 + 0.5 * Math.sin(p + 4.188),   // 240 degrees later
+      //   ];
+      // });
+
       const t = timeMs / 1000;
       lights.earth4.forEach((light, i) => {
         // sin goes -1..1; max(0, ...) clips negatives so the light is fully off half the time
-        light.intensity = 0.5 * Math.max(0, Math.sin(t * 8 + i) + 0.5);
-        const p = t * 0.5 + i * 0.8;   // slow speed + an offset per light
-        light.color = [
-          0.5 + 0.5 * Math.sin(p),
-          0.5 + 0.5 * Math.sin(p + 2.094),   // 120 degrees later
-          0.5 + 0.5 * Math.sin(p + 4.188),   // 240 degrees later
-        ];
+        if(light.intensity > 0) {
+          light.intensity -= 0.005;
+        }
       });
+
     }
   }
   
@@ -313,7 +342,7 @@ function render(timeMs) {
   gl.uniform3fv(u('uCameraPosition'), camera.getPosition());  // use your camera's variable
   gl.uniform1f(u('uAmbient'), 0.15);
   gl.uniform3f(u('uSpecularColor'), 0.5, 0.5, 0.5);
-  gl.uniform1f(u('uShininess'), 32);
+  gl.uniform1f(u('uShininess'), 128);
 
   gl.uniformMatrix4fv(uniforms.uModel, false, model);
   gl.uniformMatrix4fv(uniforms.uView, false, view);
