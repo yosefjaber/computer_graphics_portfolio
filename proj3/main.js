@@ -343,8 +343,14 @@ function render(timeMs) {
   const u = (name) => gl.getUniformLocation(program, name);
   gl.uniform3fv(u('uCameraPosition'), camera.getPosition());  // use your camera's variable
   gl.uniform1f(u('uAmbient'), 0.15);
-  gl.uniform3f(u('uSpecularColor'), 0.5, 0.5, 0.5);
-  gl.uniform1f(u('uShininess'), 128);
+
+  if (globalName == "earth2" || globalName == "earth3") {
+    gl.uniform3f(u('uSpecularColor'), settings.specular, settings.specular, settings.specular);
+    gl.uniform1f(u('uShininess'), settings.shininess);
+  } else {
+    gl.uniform3f(u('uSpecularColor'), 0.3, 0.3, 0.3);
+    gl.uniform1f(u('uShininess'), 45);
+  }
 
   gl.uniformMatrix4fv(uniforms.uModel, false, model);
   gl.uniformMatrix4fv(uniforms.uView, false, view);
