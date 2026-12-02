@@ -14,7 +14,7 @@ uniform vec3 uCameraPosition;
 uniform sampler2D uTextureNight;
 uniform bool uUseNight;
 
-#define MAX_LIGHTS 4
+#define MAX_LIGHTS 8
 #define DIRECTIONAL 0
 #define POINT 1
 #define SPOT 2

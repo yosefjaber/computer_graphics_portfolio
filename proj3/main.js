@@ -41,7 +41,8 @@ const MODELS = {
   teapot: { obj: 'models/teapot.obj', texture: 'models/bricks.png' },
   earth: { sphere: true, texture: 'models/8k_earth_daymap.jpg' },
   earth2: { sphere: true, texture: 'models/8k_earth_daymap.jpg' },
-  earth3: { sphere: true, texture: 'models/8k_earth_daymap.jpg' }
+  earth3: { sphere: true, texture: 'models/8k_earth_daymap.jpg' },
+  earth4: { sphere: true, texture: 'models/8k_earth_daymap.jpg' }
 };
 
 // Must match the layout(location = N) numbers in shaders/basic.vert.
@@ -97,7 +98,7 @@ async function main() {
 
   basicProgram = createProgram(gl, vertexSource, fragmentSource);
   program3 = createProgram(gl, vertexSource, fragmentSourceLevel3);
-  skyModel = uploadModel(createSphere(), await loadImage("models/8k_stars.jpg"));
+  skyModel = uploadModel(createSphere(), await loadImage("models/8k_stars_milky_way.jpg"));
 
   const names = [
     'uModel', 'uView', 'uProjection', 'uNormalMatrix',
@@ -135,7 +136,7 @@ async function main() {
 
 async function loadModel(name) {
   globalName = name
-  if (globalName == "earth2" || globalName == "earth3") {
+  if (globalName == "earth2" || globalName == "earth3" || globalName == "earth4") {
     inputDiv.hidden = false;
   } else {
     inputDiv.hidden = true;
@@ -228,10 +229,11 @@ function render(timeMs) {
   // perpendicular to the surface under non-uniform scaling.
   const normalMatrix = mat3.normalFromMat4(mat3.create(), model);
 
-  const isLevel3 = globalName === 'earth3';
-  program = isLevel3 ? program3 : basicProgram;
-  uniforms = isLevel3 ? uniforms3 : basicUniforms;
+  const isLevelAbove3 = globalName === 'earth3' || globalName === "earth4";
+  program = isLevelAbove3 ? program3 : basicProgram;
+  uniforms = isLevelAbove3 ? uniforms3 : basicUniforms;
   gl.useProgram(program);
+  drawSky(view, projection);
 
   if (lights[globalName]) {
     // Directional Light
@@ -267,10 +269,46 @@ function render(timeMs) {
     lights.earth3[2].color = hexToRgb(settings.spotColor);
     lights.earth3[2].inner = settings.inner;
     lights.earth3[2].outer = settings.outer;
+
+    // // Level 4 Lights are all spot
+    // lights.earth4[2].direction = [-settings.spotXAng, -settings.spotYAng, -settings.spotZAng]; // aim at the sphere
+    // lights.earth4[2].intensity = settings.spotIntensity;
+    // lights.earth4[2].color = hexToRgb(settings.spotColor);
+    // lights.earth4[2].inner = settings.inner;
+    // lights.earth4[2].outer = settings.outer;
+
+    // // Directional Light
+    // lights.earth4[0].direction = [settings.dirX, settings.dirY, settings.dirZ];
+    // lights.earth4[0].intensity = settings.dirIntensity;
+    // lights.earth4[0].color = hexToRgb(settings.dirColor);
+
+    // // Point Light
+    // lights.earth4[1].position = [settings.pointX, settings.pointY, settings.pointZ];
+    // lights.earth4[1].intensity = settings.pointIntensity;
+    // lights.earth4[1].color = hexToRgb(settings.pointColor);
+
+    // // Spot Light
+    // lights.earth4[2].direction = [-settings.spotXAng, -settings.spotYAng, -settings.spotZAng]; // aim at the sphere
+    // lights.earth4[2].intensity = settings.spotIntensity;
+    // lights.earth4[2].color = hexToRgb(settings.spotColor);
+    // lights.earth4[2].inner = settings.inner;
+    // lights.earth4[2].outer = settings.outer;
+    if (globalName === 'earth4') {
+      const t = timeMs / 1000;
+      lights.earth4.forEach((light, i) => {
+        // sin goes -1..1; max(0, ...) clips negatives so the light is fully off half the time
+        light.intensity = 0.5 * Math.max(0, Math.sin(t * 8 + i) + 0.5);
+        const p = t * 0.5 + i * 0.8;   // slow speed + an offset per light
+        light.color = [
+          0.5 + 0.5 * Math.sin(p),
+          0.5 + 0.5 * Math.sin(p + 2.094),   // 120 degrees later
+          0.5 + 0.5 * Math.sin(p + 4.188),   // 240 degrees later
+        ];
+      });
+    }
   }
   
   setLights(gl, program, lights[globalName]);
-  drawSky(view, projection);
   const u = (name) => gl.getUniformLocation(program, name);
   gl.uniform3fv(u('uCameraPosition'), camera.getPosition());  // use your camera's variable
   gl.uniform1f(u('uAmbient'), 0.15);
@@ -340,6 +378,17 @@ const lights = {
     { type: 2, position: [2, 2, 2], direction: [-2, -2, -2],
       color: [1, 1, 1], intensity: 1, inner: 15, outer: 250 },
   ],
+
+  earth4: [
+    { type: 1, position: [2, 2, 2], color: [1, 1, 1], intensity: 1 },
+    { type: 1, position: [-2, 2, 2], color: [1, 1, 1], intensity: 1 },
+    { type: 1, position: [2, -2, 2], color: [1, 1, 1], intensity: 1 },
+    { type: 1, position: [-2, -2, 2], color: [1, 1, 1], intensity: 1 },
+    { type: 1, position: [2, 2, -2], color: [1, 1, 1], intensity: 1 },
+    { type: 1, position: [-2, 2, -2], color: [1, 1, 1], intensity: 1 },
+    { type: 1, position: [2, -2, -2], color: [1, 1, 1], intensity: 1 },
+    { type: 1, position: [-2, -2, -2], color: [1, 1, 1], intensity: 1 },
+  ],
 };
 
 function setLights(gl, program, lights) {
@@ -359,7 +408,7 @@ function setLights(gl, program, lights) {
   });
 }
 
-function createSphere(segments = 64, rings = 32) {
+function createSphere(segments = 128, rings = 64) {
   const positions = [], uvs = [], indices = [];
 
   for (let r = 0; r <= rings; r++) {
@@ -401,7 +450,8 @@ function drawSky(view, projection) {
   gl.uniformMatrix4fv(uniforms.uProjection, false, projection);
 
   setLights(gl, program, []);                 // no lights
-  gl.uniform1f(u('uAmbient'), 1.0);           // full-brightness texture
+  gl.uniform1i(uniforms.uUseNight, 0);        // add this line
+  gl.uniform1f(u('uAmbient'), 1.0);       // full-brightness texture
   gl.uniform3f(u('uSpecularColor'), 0, 0, 0); // no highlights
   gl.uniform1i(uniforms.uHasTexture, 1);
 
