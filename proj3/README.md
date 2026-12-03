@@ -91,7 +91,7 @@ To make the lighting work in the fragment shader we get each light source and pa
 
 `shadeLight` gets a specific fragment and finds how much that fragment should be "lightened" for that specific light. Here is the code:
 
-```js
+```glsl
 vec3 shadeLight(Light light, vec3 N, vec3 V, vec3 baseColor) {
   vec3 L;
   float strength = light.intensity;
@@ -126,7 +126,7 @@ It works by inputting the specific light you want to calculate for (`light`), th
 
 ![alt text](image.png)
 
-For the spot light specifically we only want the strength to be higher if the spot light is pointed at the fragment. It should be full brightness when it is within `light.innerCos` and slowly taper off until `light.outerCos`. This is done by first getting the dot product of the light's direction (the vector the light is pointing at) and the direction from the light to camera (the vector from the light to the camera).
+For the spot light specifically we only want the strength to be higher if the spot light is pointed at the fragment. It should be full brightness when it is within `light.innerCos` and slowly taper off until `light.outerCos`. This is done by first getting the dot product of the light's direction (the vector the light is pointing at) and the direction from the light to the fragment (the vector from the light to the fragment).
 
 `float angleCos = dot(-L, normalize(light.direction));`
 
@@ -277,6 +277,10 @@ function randomPulse() {
       });
 }
 ```
+
+# Texture Credit
+
+I got the earth, cloud, moon and star textures from [Solar System Scope](https://www.solarsystemscope.com/textures/), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Based on NASA imagery.
 
 # Future Work
 
