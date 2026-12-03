@@ -4,6 +4,10 @@ Video Demo - https://github.com/user-attachments/assets/e833677d-bca6-4661-b1de-
 
 Project hosted online here - https://graphics.csquad.xyz/proj3/
 
+# Texture Credit
+
+I got the earth, cloud, moon and star textures from [Solar System Scope](https://www.solarsystemscope.com/textures/), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Based on NASA imagery.
+
 # Description
 
 This project has 4 levels. 
@@ -277,10 +281,6 @@ function randomPulse() {
       });
 }
 ```
-
-# Texture Credit
-
-I got the earth, cloud, moon and star textures from [Solar System Scope](https://www.solarsystemscope.com/textures/), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Based on NASA imagery.
 
 # Future Work
 
