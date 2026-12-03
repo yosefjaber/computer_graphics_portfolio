@@ -157,13 +157,6 @@ async function main() {
 // -----------------------------------------------------------------------------
 
 async function loadModel(name) {
-  globalName = name
-  if (globalName == "earth2" || globalName == "earth3") {
-    inputDiv.hidden = false;
-  } else {
-    inputDiv.hidden = true;
-  }
-
   const files = MODELS[name];
   if (!files) throw new Error(`No model named "${name}" in MODELS (main.js).`);
 
@@ -187,6 +180,9 @@ async function loadModel(name) {
   // render() keeps drawing the previous one.
   if (currentModel) deleteModel(currentModel);
   currentModel = newModel;
+  globalName = name;
+  globalName = name;
+  inputDiv.hidden = !(name === 'earth2' || name === 'earth3');
   camera.reset();
 
   const triangles = mesh.indices.length / 3;
@@ -251,83 +247,17 @@ function render(timeMs) {
   // perpendicular to the surface under non-uniform scaling.
   const normalMatrix = mat3.normalFromMat4(mat3.create(), model);
 
-  const isLevelAbove3 = globalName === 'earth3' || globalName === "earth4";
-  program = isLevelAbove3 ? program3 : basicProgram;
-  uniforms = isLevelAbove3 ? uniforms3 : basicUniforms;
+  const usesNightShader = globalName === 'earth3' || globalName === "earth4";
+  program = usesNightShader ? program3 : basicProgram;
+  uniforms = usesNightShader ? uniforms3 : basicUniforms;
   gl.useProgram(program);
   drawSky(view, projection);
 
   if (lights[globalName]) {
-    // Directional Light
-    lights.earth2[0].direction = [settings.dirX, settings.dirY, settings.dirZ];
-    lights.earth2[0].intensity = settings.dirIntensity;
-    lights.earth2[0].color = hexToRgb(settings.dirColor);
-
-    // Point Light
-    lights.earth2[1].position = [settings.pointX, settings.pointY, settings.pointZ];
-    lights.earth2[1].intensity = settings.pointIntensity;
-    lights.earth2[1].color = hexToRgb(settings.pointColor);
-
-    // Spot Light
-    lights.earth3[2].direction = [-settings.spotXAng, -settings.spotYAng, -settings.spotZAng]; // aim at the sphere
-    lights.earth3[2].intensity = settings.spotIntensity;
-    lights.earth3[2].color = hexToRgb(settings.spotColor);
-    lights.earth3[2].inner = settings.inner;
-    lights.earth3[2].outer = settings.outer;
-
-    // Directional Light
-    lights.earth3[0].direction = [settings.dirX, settings.dirY, settings.dirZ];
-    lights.earth3[0].intensity = settings.dirIntensity;
-    lights.earth3[0].color = hexToRgb(settings.dirColor);
-
-    // Point Light
-    lights.earth3[1].position = [settings.pointX, settings.pointY, settings.pointZ];
-    lights.earth3[1].intensity = settings.pointIntensity;
-    lights.earth3[1].color = hexToRgb(settings.pointColor);
-
-    // Spot Light
-    lights.earth3[2].direction = [-settings.spotXAng, -settings.spotYAng, -settings.spotZAng]; // aim at the sphere
-    lights.earth3[2].intensity = settings.spotIntensity;
-    lights.earth3[2].color = hexToRgb(settings.spotColor);
-    lights.earth3[2].inner = settings.inner;
-    lights.earth3[2].outer = settings.outer;
-
-    // // Level 4 Lights are all spot
-    // lights.earth4[2].direction = [-settings.spotXAng, -settings.spotYAng, -settings.spotZAng]; // aim at the sphere
-    // lights.earth4[2].intensity = settings.spotIntensity;
-    // lights.earth4[2].color = hexToRgb(settings.spotColor);
-    // lights.earth4[2].inner = settings.inner;
-    // lights.earth4[2].outer = settings.outer;
-
-    // // Directional Light
-    // lights.earth4[0].direction = [settings.dirX, settings.dirY, settings.dirZ];
-    // lights.earth4[0].intensity = settings.dirIntensity;
-    // lights.earth4[0].color = hexToRgb(settings.dirColor);
-
-    // // Point Light
-    // lights.earth4[1].position = [settings.pointX, settings.pointY, settings.pointZ];
-    // lights.earth4[1].intensity = settings.pointIntensity;
-    // lights.earth4[1].color = hexToRgb(settings.pointColor);
-
-    // // Spot Light
-    // lights.earth4[2].direction = [-settings.spotXAng, -settings.spotYAng, -settings.spotZAng]; // aim at the sphere
-    // lights.earth4[2].intensity = settings.spotIntensity;
-    // lights.earth4[2].color = hexToRgb(settings.spotColor);
-    // lights.earth4[2].inner = settings.inner;
-    // lights.earth4[2].outer = settings.outer;
+    if (globalName == "earth2" || globalName == "earth3") {
+      syncSliderLights(lights[globalName]);
+    }
     if (globalName === 'earth4') {
-      // const t = timeMs / 1000;
-      // lights.earth4.forEach((light, i) => {
-      //   // sin goes -1..1; max(0, ...) clips negatives so the light is fully off half the time
-      //   light.intensity = 0.5 * Math.max(0, Math.sin(t * 8 + i) + 0.5);
-      //   const p = t * 0.5 + i * 0.8;   // slow speed + an offset per light
-      //   light.color = [
-      //     0.5 + 0.5 * Math.sin(p),
-      //     0.5 + 0.5 * Math.sin(p + 2.094),   // 120 degrees later
-      //     0.5 + 0.5 * Math.sin(p + 4.188),   // 240 degrees later
-      //   ];
-      // });
-
       const t = timeMs / 1000;
       lights.earth4.forEach((light, i) => {
         // sin goes -1..1; max(0, ...) clips negatives so the light is fully off half the time
@@ -342,7 +272,7 @@ function render(timeMs) {
   setLights(gl, program, lights[globalName]);
   const u = (name) => gl.getUniformLocation(program, name);
   gl.uniform3fv(u('uCameraPosition'), camera.getPosition());  // use your camera's variable
-  gl.uniform1f(u('uAmbient'), 0.15);
+  gl.uniform1f(u('uAmbient'), 0.05);
 
   if (globalName == "earth2" || globalName == "earth3") {
     gl.uniform3f(u('uSpecularColor'), settings.specular, settings.specular, settings.specular);
@@ -505,4 +435,20 @@ function drawSky(view, projection) {
   gl.drawElements(gl.TRIANGLES, skyModel.indexCount, gl.UNSIGNED_INT, 0);
   gl.bindVertexArray(null);
   gl.depthMask(true);
+}
+
+function syncSliderLights([dir, point, spot]) {
+  dir.direction = [settings.dirX, settings.dirY, settings.dirZ];
+  dir.intensity = settings.dirIntensity;
+  dir.color = hexToRgb(settings.dirColor);
+
+  point.position = [settings.pointX, settings.pointY, settings.pointZ];
+  point.intensity = settings.pointIntensity;
+  point.color = hexToRgb(settings.pointColor);
+
+  spot.direction = [-settings.spotXAng, -settings.spotYAng, -settings.spotZAng];
+  spot.intensity = settings.spotIntensity;
+  spot.color = hexToRgb(settings.spotColor);
+  spot.inner = settings.inner;
+  spot.outer = settings.outer;
 }

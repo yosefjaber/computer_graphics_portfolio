@@ -48,7 +48,7 @@ vec3 shadeLight(Light light, vec3 N, vec3 V) {
     vec3 toLight = light.position - vWorldPosition;
     float d = length(toLight);
     L = normalize(toLight);
-    strength /= 1.0 + 0.1 * d + 0.15 * d * d;  // distance falloff
+    strength /= 1.0 + 0.1 * d + 0.05 * d * d;  // distance falloff
 
     if (light.type == SPOT) {
       float angleCos = dot(-L, normalize(light.direction));
@@ -84,7 +84,7 @@ void main() {
     dayBase = mix(baseColor, vec3(1.0), cloud);     // paint clouds over the ground
   }
   vec3 dayColor = dayBase * (uAmbient + brightness);
-  
+
   float amount = max(max(brightness.r, brightness.g), brightness.b);
 
   vec3 color = dayColor;
@@ -92,7 +92,7 @@ void main() {
     // get this pixel's color from the night image
     vec3 night = texture(uTextureNight, vTexCoord).rgb;
 
-    // how much day should show? 0 = none, 1 = all
+    // 0 = none, 1 = all
     float dayAmount = smoothstep(0.0, 0.3, amount);
 
     // blend the two colors

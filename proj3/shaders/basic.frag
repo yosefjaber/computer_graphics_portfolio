@@ -67,15 +67,10 @@ void main() {
   vec3 baseColor = uHasTexture ? texture(uTexture, vTexCoord).rgb : uFallbackColor;
   vec3 N = normalize(vWorldNormal);
   vec3 V = normalize(uCameraPosition - vWorldPosition);
-
   vec3 color = uAmbient * baseColor;
+  
   for (int i = 0; i < uLightCount && i < MAX_LIGHTS; i++) {
     Light light = uLights[i];
-
-    // if (light.type == POINT) {
-    //   light.position.x = 8.0 * cos(uTime);  // = instead of +=
-    //   light.position.z = 8.0 * sin(uTime);  // sin instead of cos
-    // }
 
     color += shadeLight(light, N, V, baseColor);
   }
