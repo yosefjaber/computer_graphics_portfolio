@@ -192,14 +192,14 @@ Level 3 uses a completely new shader `basic3.frag`. This is very similar to `bas
 
 Instead of returning the color of one light influence we return just the light influence without the base color multiplication. This is so we can add all of the light influences together into a brightness variable.
 
-```js
+```glsl
 // return only the light influence without multiplying the base color
 return (diffuse + uSpecularColor * specular) * light.color * strength;
 ```
 
 Then in the fragment shader we sum up all of the light influences.
 
-```js
+```glsl
 vec3 brightness = vec3(0.0);
 for (int i = 0; i < uLightCount && i < MAX_LIGHTS; i++) {
     brightness += shadeLight(uLights[i], N, V);   // light only
@@ -273,3 +273,11 @@ function randomPulse() {
       });
 }
 ```
+
+# Future Work
+
+If I was given more time I would probably refactor the code. I didn't think too hard when writing the code but there is no reason for me to have two different shaders. I also had an idea to make level 4 interactive based off mic volume instead of just pressing 'e'.
+
+# AI Policy
+
+I used AI to help me make the `createSphere` function. 

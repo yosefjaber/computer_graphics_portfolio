@@ -329,13 +329,11 @@ const lights = {
 
   // Level 1: fixed values
   earth: [
-    // { type: 0, direction: [-1, -4, -1], color: [1, 1, 1], intensity: 0.5 },
-    // { type: 1, position: [-4, -4, -4], color: [1, 2, 3], intensity: 3 },
     { type: 2, position: [4, 8, -4], direction: [-4, -8, 4],
       color: [1, 2, 3], intensity: 5, inner: 0.01, outer: 4 },
   ],
 
-  // Level 2: starting values, replaced by value sliders in render()
+  // Level 2: starting values replaced by value sliders in render()
   earth2: [
     { type: 0, direction: [-1, -1, -1], color: [1, 1, 1], intensity: 1 },
     { type: 1, position: [2, 2, 2], color: [1, 1, 1], intensity: 1 },
@@ -421,7 +419,7 @@ function drawSky(view, projection) {
   gl.uniformMatrix4fv(uniforms.uProjection, false, projection);
 
   setLights(gl, program, []);                 // no lights
-  gl.uniform1i(uniforms.uUseNight, 0);        // add this line
+  gl.uniform1i(uniforms.uUseNight, 0); 
   gl.uniform1f(u('uAmbient'), 1.0);       // full-brightness texture
   gl.uniform3f(u('uSpecularColor'), 0, 0, 0); // no highlights
   gl.uniform1i(uniforms.uHasTexture, 1);

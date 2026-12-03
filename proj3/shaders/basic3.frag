@@ -99,5 +99,5 @@ void main() {
     color = mix(night, dayColor, dayAmount);
   }
 
-  fragColor = vec4(color, 1.0);
+  fragColor = vec4((color * vec3(1,.1,.1)), 1.0);
 }
