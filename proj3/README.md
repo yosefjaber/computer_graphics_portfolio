@@ -122,15 +122,15 @@ vec3 shadeLight(Light light, vec3 N, vec3 V, vec3 baseColor) {
 }
 ```
 
-It works by inputting the specific light you want to calculate for (`light`), the normal of that fragment (`N`), the vector from the fragment to the camera (`V`), and the baseColor. It will then find `L` which is the distance from the fragment to the light. For a directional light this is just `-light.direction` but for spot and point this is `normalize(toLight)` (where `toLight` is the light's position minus the world position of the fragment). You recalculate strength as a fall off that qudratically decays the furthur you go out (`strength /= 1.0 + 0.1 * d + 0.05 * d * d;`).
+It works by inputting the specific light you want to calculate for (`light`), the normal of that fragment (`N`), the vector from the fragment to the camera (`V`), and the baseColor. It will then find `L` which is the unit vector from the fragment to the light. For a directional light this is just `-light.direction` but for spot and point this is `normalize(toLight)` (where `toLight` is the light's position minus the world position of the fragment). You recalculate strength as a fall off that qudratically decays the furthur you go out (`strength /= 1.0 + 0.1 * d + 0.05 * d * d;`).
 
 ![alt text](image.png)
 
-For the spot light specifically we only want the strength to be higher if the spot light is pointed at the fragment. It should be full brightness when it is within `light.innerCos` and slowly taper off until `light.outerCos`. This is done by first getting the dot product of the light's direction (the vector the light is pointing at) and the direction to the light (the vector from the fragment to the light).
+For the spot light specifically we only want the strength to be higher if the spot light is pointed at the fragment. It should be full brightness when it is within `light.innerCos` and slowly taper off until `light.outerCos`. This is done by first getting the dot product of the light's direction (the vector the light is pointing at) and the direction from the light to camera (the vector from the light to the camera).
 
 `float angleCos = dot(-L, normalize(light.direction));`
 
-We then multiply the strength by `smoothstep(light.outerCos, light.innerCos, angleCos)`, which will return 1 if the angle is under `light.innerCos` and return 0 if it is over `light.outerCos` and return a linearly interpolated value if it is between `light.innerCos` and `light.outerCos`. This will effectively light up the pixels inside of the cone with fragments under `light.innerCos` being fully light up and tapering off until `light.outerCos`. 
+We then multiply the strength by `smoothstep(light.outerCos, light.innerCos, angleCos)`. Here `angleCos` is the cosine of the angle between the light's aim direction (`light.direction`) and the vector from the light to the fragment (`-L`). The result is 1 when `angleCos` is at least `light.innerCos` since the fragment is inside the inner cone. The result is 0 when `angleCos` is at most `light.outerCos` since the fragment is outside the outer cone. In between it returns a smooth S-curve value from 0 to 1.
 
 Next, we calculate the diffuse lighting, which is simply the dot product of the surface normal vector (N) and the normalized light direction vector (L). This determines how much light hits the surface based on the angle at which it faces the light. The more directly the surface faces the light, the higher the diffuse value. If the surface faces away from the light, the diffuse value will be zero, resulting in no direct illumination.
 
@@ -144,7 +144,7 @@ The reason this works is similar to how a mirror reflects light. A specular high
 We then return all of this information as a vector that represents the color at that fragment with the influence of this specific lighting:
 
 ```js
-return (diffuse + uSpecularColor * specular) * light.color * strength;
+return (baseColor * diffuse + uSpecularColor * specular) * light.color * strength;
 ```
 
 Then in our loop over all of the lights we can simply repeat this process for all of the lights and return the final color:
@@ -207,6 +207,8 @@ for (int i = 0; i < uLightCount && i < MAX_LIGHTS; i++) {
     brightness += shadeLight(uLights[i], N, V);   // light only
 }
 ```
+
+### Textures
 
 We also paint the clouds over the base texture by sampling the cloud texture's red value (the green and blue values are the same, since it is a black and white image). We then linearly interpolate between the base color and all white (1, 1, 1), using the cloud's red value as `t`.
 
@@ -283,3 +285,7 @@ If I was given more time I would probably refactor the code. I didn't think too 
 # AI Policy
 
 I used AI to help me make the `createSphere` function. 
+
+# Sketch
+
+![alt text](image-3.png)
